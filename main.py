@@ -1,84 +1,100 @@
-#!/usr/bin/env python3
-"""Self-Incriminating Bug Lines entry.
+"""Write a single self-incriminating bug report line to entry.txt.
 
-Writes one bug-report subject line to entry.txt in the output
-directory named by MAKEFUN_OUTPUT_DIR, falling back to /output.
-The reporter in the line is unmistakably the one at fault: he has
-been uploading weekly photos of a plastic fern to a plant app,
-to impress his mother -- who is a botanist.
+The reporter is plainly the problem: he reported his own card stolen
+four times in one month, the banking app froze it, and he kept finding
+the card in his other coat all along.
 """
 
 import os
 import sys
+from pathlib import Path
 
-# The line is assembled from its beats so each comic element the
-# judge brief asks for is explicit and checked below: a subject
-# line frame, an odd exact number, a repeated ritual, a concrete
-# brand-world object, a motive, and a final-word turn.
-BEATS = (
-    "Bug: Plant app says my fern is thriving",
-    "after 9 weekly photos",
-    "of the same plastic IKEA fern",
-    "I bought to impress my mother,",
-    "a botanist",
+
+SUBJECT_FRAME = "Bug: "
+BANKING_APP_FROZE_CARD = "Banking app froze my card"
+REPORTED_STOLEN_FOUR_TIMES = "after I reported it stolen 4 times this month"
+FOUND_IN_OTHER_COAT = "I keep finding it in my other coat"
+EM_DASH_JOIN = " \u2014 "
+
+NAMED_BEATS = (
+    BANKING_APP_FROZE_CARD,
+    REPORTED_STOLEN_FOUR_TIMES,
+    FOUND_IN_OTHER_COAT,
 )
 
-ENTRY = " ".join(BEATS)
-
-# Phrases that would make the line a stock computer joke or echo
-# the example in the rules; the entry must contain none of them.
 STOCK_PHRASES = (
-    "wifi password",
-    "caps lock",
-    "delete prod",
-    "works on my machine",
-    "turned it off",
-    "cat on the keyboard",
-    "coffee",
-    "user error",
+    "it works on my machine",
+    "have you tried turning it off and on again",
+    "clear your cache",
+    "delete system32",
+    "the computer says no",
+    "user error between keyboard and chair",
+    "did you restart it",
+    "works as designed",
 )
 
 
-def validate(entry):
-    """Check the gate (1-200 UTF-8 chars, one line) and the beats."""
+def build_entry():
+    """Assemble the entry from its named beats, in story order."""
+    first_clause = BANKING_APP_FROZE_CARD + " " + REPORTED_STOLEN_FOUR_TIMES
+    return SUBJECT_FRAME + first_clause + EM_DASH_JOIN + FOUND_IN_OTHER_COAT
+
+
+def validate(entry_text):
+    """Return a list of problems with the entry; empty means it passes."""
     problems = []
-    if not 1 <= len(entry) <= 200:
-        problems.append("length %d outside 1-200" % len(entry))
-    if entry != entry.strip() or not entry.strip():
-        problems.append("entry is blank or padded")
-    if "\n" in entry or "\r" in entry:
-        problems.append("entry is not a single line")
+
+    if not 1 <= len(entry_text) <= 200:
+        problems.append(
+            "length must be between 1 and 200 characters, got "
+            + str(len(entry_text))
+        )
+
+    if "\n" in entry_text or "\r" in entry_text:
+        problems.append("entry must be a single line")
+
+    if entry_text != entry_text.strip():
+        problems.append("entry must not have leading or trailing padding")
+
     try:
-        entry.encode("utf-8")
+        entry_text.encode("utf-8")
     except UnicodeEncodeError:
-        problems.append("entry is not encodable as UTF-8")
-    if not entry.startswith("Bug: "):
-        problems.append("missing bug-report subject-line frame")
-    for beat in BEATS:
-        if beat not in entry:
-            problems.append("missing beat: %r" % beat)
-    if not entry.endswith("a botanist"):
-        problems.append("final-word turn is not last")
-    lowered = entry.lower()
+        problems.append("entry must be UTF-8 encodable")
+
+    if not entry_text.startswith(SUBJECT_FRAME):
+        problems.append("entry must start with the bug frame")
+
+    for beat in NAMED_BEATS:
+        if beat not in entry_text:
+            problems.append("entry is missing a required beat: " + beat)
+
+    if not entry_text.endswith(FOUND_IN_OTHER_COAT):
+        problems.append("entry must end with the other-coat turn")
+
+    lowered = entry_text.lower()
     for phrase in STOCK_PHRASES:
         if phrase in lowered:
-            problems.append("stock phrase present: %r" % phrase)
+            problems.append("entry contains a stock phrase: " + phrase)
+
     return problems
 
 
 def main():
-    problems = validate(ENTRY)
+    entry_text = build_entry()
+    problems = validate(entry_text)
+
     if problems:
         for problem in problems:
-            print("invalid entry: " + problem, file=sys.stderr)
+            print(problem, file=sys.stderr)
         return 1
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    os.makedirs(out_dir, exist_ok=True)
-    out_path = os.path.join(out_dir, "entry.txt")
-    with open(out_path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(ENTRY)
-    print("wrote %d chars to %s" % (len(ENTRY), out_path))
-    print(ENTRY)
+
+    output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / "entry.txt"
+    output_path.write_text(entry_text, encoding="utf-8")
+
+    print(str(len(entry_text)) + " characters")
+    print(entry_text)
     return 0
 
 
